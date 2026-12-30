@@ -96,7 +96,12 @@
             .list-toggler:has(> .recent-contact-list),
             .tab-content__container:has(> .contact-list) {
                 // 隔离外框绘制，避免旧版 Chromium 将蒙版画成黑块（#124）。
+                // 用 overflow: clip 覆盖 QQ 原生的 overflow: hidden，避免 contain: paint 捕获
+                // position: fixed 测量节点后使外框变为隐形滚动容器，导致点击列表跳顶与下方空白（#125）。
                 contain: paint;
+                overflow: clip;
+                min-height: 0;
+                min-width: 0;
                 timeline-scope: --msp-list-scroll;
                 // 透明度按 smoothstep 采样，柔化渐变两端，避免线性渐变形成明显边界。
                 mask-image: linear-gradient(to bottom,
