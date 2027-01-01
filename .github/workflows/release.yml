@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: 校验版本并读取更新日志
+        run: node scripts/release-notes.js > "$RUNNER_TEMP/notes.md"
+      - name: 重跑时查找同版发布
+        id: previous
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 列表包含草稿；查询失败、草稿和无效附件都不能当作未发布。
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          mode=$(jq -er --arg tag "$GITHUB_REF_NAME" '
+            [.[][] | select(.tag_name == $tag)] |
+            if length == 0 then "new"
+            elif length == 1 and (.[0] |
+              .draft == false and .prerelease == false and .published_at and
+              any(.assets[]; .name == "mspring-theme.zip" and .state == "uploaded" and .size > 0))
+            then "reuse"
+            else error("同名发布不是唯一的正式版，或缺少已上传的安装包，请人工核对。")
+            end
+          ' "$RUNNER_TEMP/releases.json")
+          if [[ "$mode" == reuse ]]; then
+            gh release download "$GITHUB_REF_NAME" --pattern mspring-theme.zip
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 构建新版本
+        if: steps.previous.outputs.reused != 'true'
+        run: |
+          npm ci
+          npm run build
+      - name: 检查发布包
+        shell: bash
+        run: |
+          unzip -tq mspring-theme.zip
+          for file in package.json manifest.json; do
+            unzip -p mspring-theme.zip "$file" | jq -e --arg tag "$GITHUB_REF_NAME" '"v" + .version == $tag'
+          done
+          for file in src/style.min.css src/heti-addon.js src/heti-m.css; do
+            unzip -p mspring-theme.zip "$file" > "$RUNNER_TEMP/asset"
+            test -s "$RUNNER_TEMP/asset"
+          done
+      - name: 上传安装包并公开 GitHub Release
+        if: steps.previous.outputs.reused != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" mspring-theme.zip --verify-tag \
+            --title "MSpring Theme ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
+
+  telegram:
+    name: Telegram
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: 重跑时检查此前是否已成功推送
+        id: history
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sent=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" \
+            --jq '.jobs[] | select(.name == "Telegram" and .conclusion == "success") | .id')
+          if [[ -n "$sent" ]]; then echo "sent=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v6
+        if: steps.history.outputs.sent != 'true'
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v6
+        if: steps.history.outputs.sent != 'true'
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: 取回该版本已公开的安装包和日志
+        if: steps.history.outputs.sent != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --json tagName,body,url,isDraft,isPrerelease > "$RUNNER_TEMP/release.json"
+          gh release download "$GITHUB_REF_NAME" --pattern mspring-theme.zip
+          unzip -tq mspring-theme.zip
+      - name: 发送带 ZIP 的频道富消息
+        if: steps.history.outputs.sent != 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
+        run: node scripts/telegram.js < "$RUNNER_TEMP/release.json"

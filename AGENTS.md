@@ -28,6 +28,10 @@
 
 ### 发布流程（人工或自动化工具执行）
 
+`npm run release -- patch --dry-run` 可仅预览。去掉 `--dry-run` 并确认后会同步两个清单及锁文件版本、提交并推送分支和标签，触发 GitHub Release 与 Telegram 附件推送。配置、手写日志和补发见[发布说明](.github/RELEASE.md)。
+
+手动发布时，新建 `vX.Y.Z` 标签会触发工作流执行第 5 步，无需重复创建 Release。
+
 1. 确认工作区干净（`git status`）
 2. 更新版本号并提交
 3. 构建与打包：

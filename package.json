@@ -8,6 +8,7 @@
   "author": "MUKAPP",
   "license": "MIT",
   "scripts": {
+    "release": "node scripts/release.js",
     "clean": "rimraf dist src/style.min.css src/heti-addon.js src/heti-m.css mspring-theme.zip",
     "build:heti:css": "sass --silence-deprecation=import,global-builtin --no-source-map vendor/heti/heti-m.scss src/heti-m.css",
     "build:heti:js": "esbuild vendor/heti/js/heti-entry.js --bundle --format=iife --platform=browser --charset=utf8 --outfile=src/heti-addon.js",
