@@ -38,7 +38,7 @@ npm run release -- patch --notes-file ../notes.txt
 
 将 `patch` 换为 `minor` 或 `major` 可升级次版本或主版本，例如从 `2.1.3` 分别升至 `2.2.0`、`3.0.0`。`--edit` 和 `--notes-file` 二选一，均可搭配 `--dry-run`。
 
-- **手写优先**：用 UTF-8 纯文本，每条一行，不必写标题。`--edit` 依次使用 `VISUAL`、`EDITOR`，默认用 Windows 记事本或 `vi`；请使用会等待编辑完成的命令（如 `code --wait`）。`--notes-file` 推荐使用仓库外的文本，避免产生未跟踪文件。
+- **手写优先**：使用 UTF-8，可写普通文本，也可用 Markdown 标题、列表、引用、加粗和链接。主题名及版本号自动添加。`--edit` 依次使用 `VISUAL`、`EDITOR`，默认用 Windows 记事本或 `vi`；请使用会等待编辑完成的命令（如 `code --wait`）。`--notes-file` 推荐使用仓库外的文本，避免产生未跟踪文件。
 - **未写或仅空白**：从上个正式标签之后的非合并提交中提取 `feat`、`fix`、`perf` 的标题，去前缀、补标点、去重。只修改锁文件、Markdown 或 `.github/` 的提交不参与；没有剩余条目时显示「本次为维护更新。」。
 - **回退**：识别 Git 的 `Revert "…"` 和 `revert:`。优先按正文里的 `This reverts commit …` 匹配原提交，没有 ID 时才按标题和指定的作用域匹配。同一版本内被撤销的改动与回退一起抵消；找不到本版原提交时保留「已回退：…」。
 - **确认后**：脚本同步 `package.json`、`manifest.json` 及 `package-lock.json` 中的版本，创建版本提交，将预览的日志写入附注标签正文，再把 `v5` 和 `vX.Y.Z` 标签原子推送到 `origin`。推送包含该分支所有尚未推送的提交。
@@ -47,7 +47,7 @@ npm run release -- patch --notes-file ../notes.txt
 
 新建正式版本标签触发 [Release](workflows/release.yml)。`publish` 校验版本与标签，执行 `npm ci`、`npm run build` 并检查 ZIP。[GitHub CLI](https://cli.github.com/manual/gh_release_create) 先创建草稿并上传 `mspring-theme.zip`，再公开 Release。手动推送匹配的标签也会触发发布：附注标签首段为标题，空一行后为更新日志；无正文时自动提取。
 
-`Telegram` 任务从该版本的 Release 取回日志及安装包，通过 [sendRichMessage](https://core.telegram.org/bots/api#sendrichmessage) 发送一条包含标题、引用、[文件附件](https://core.telegram.org/bots/api#inputrichblockdocument) 和 GitHub 按钮的消息。超过 5 行或 240 个字符的日志使用可展开引用。按钮指向该版本详情，ZIP 可直接在 Telegram 内下载。
+`Telegram` 任务从该版本的 Release 取回正文和安装包。正式发布与手动试发都使用 [Rich Markdown](https://core.telegram.org/bots/api/rich-messages.md#rich-markdown-style) 在默认收起的「Release 说明」中排版日志；历史版本末尾的 `Full Changelog` 比较链接显示为「完整更新记录」。版本标题、[ZIP 附件](https://core.telegram.org/bots/api#inputrichmessagemedia) 和 GitHub 按钮在折叠区外，不必展开就能下载或查看该版本。
 
 - **本地命令失败**：先用 `git status`、`git log -1` 和 `git tag --points-at HEAD` 确认停在哪一步。推送结果不明时先到 GitHub 核对分支和标签，不要再次递增版本。
 - **发布任务中断**：在该次运行中重跑失败任务。没有同名发布时正常构建；已有同标签正式版时会下载原 ZIP，检查完整性、两个清单的版本及构建资源，通过后跳过创建，继续 Telegram 任务。遇到同名草稿、预发布、无效附件或查询失败会停止，请人工核对，不会覆盖已有发布。

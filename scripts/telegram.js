@@ -4,30 +4,33 @@ const filename = 'mspring-theme.zip';
 
 function createPost(release, chatId, archive) {
   const { tagName, body, url, isDraft, isPrerelease } = release;
-  const notes = body.trim().replace(/[ \t]*\r?\n/g, '\n');
+  const notes = body.trim().replace(/\r\n?/g, '\n')
+    // 将历史 Release 末尾的 GitHub 对比长链接收成一行。
+    .replace(/(?:^|\n)\*\*Full Changelog\*\*:[ \t]+(https:\/\/github\.com\/[^\s()]+\/compare\/[^\s()]+)$/, '\n[完整更新记录]($1)')
+    .replace(/<(?=\/?(?:details|summary|tg-[\w-]+)\b)/gi, '&lt;');
   if (isDraft || isPrerelease || !notes) {
     throw new Error('仅推送已发布且包含更新日志的正式版本。');
   }
   const title = `MSpring Theme ${tagName.slice(1)}`;
-  const button = { text: 'GitHub', url, style: 'primary' };
-  if (Array.from(title + notes + button.text).length > 32768) {
+  const summary = 'Release 说明';
+  if (Array.from(title + summary + notes + 'GitHub').length > 32768) {
     throw new Error('富消息超过 32768 字符，请精简 GitHub Release 正文后再补发。');
   }
   if (!archive.length || archive.length > 50 * 1024 * 1024) {
     throw new Error('Telegram 附件为空或超过 50 MB。');
   }
-  const long = notes.split('\n').length > 5 || notes.length > 240;
+
+  // 普通 paragraph 不解析 Markdown。Rich Markdown 在 details 内也能渲染标题、列表和链接。
   const message = {
-    skip_entity_detection: true,
-    blocks: [
-      { type: 'heading', size: 3, text: title },
-      {
-        type: long ? 'expandable_blockquote' : 'blockquote',
-        blocks: [{ type: 'paragraph', text: notes }]
-      },
-      { type: 'document', document: { type: 'document', media: 'attach://archive' } },
-      { type: 'buttons', buttons: [button] }
-    ]
+    markdown: [
+      `### ${title}`,
+      `<details><summary>${summary}</summary>`,
+      notes,
+      '</details>',
+      '<tg-document src="tg://document?id=archive"></tg-document>',
+      `<tg-button-row><tg-button type="url" style="primary" url="${url}">GitHub</tg-button></tg-button-row>`
+    ].join('\n\n'),
+    media: [{ id: 'archive', media: { type: 'document', media: 'attach://archive' } }]
   };
   const form = new FormData();
   form.set('chat_id', chatId);
