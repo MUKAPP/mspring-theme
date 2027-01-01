@@ -13,13 +13,14 @@
 
 将[手动工作流](workflows/telegram-test.yml)和推送脚本推送到默认分支 `v5` 后，即可单独试发。复用上面的 Bot 和正式频道变量，不需要新建版本或修改 `TELEGRAM_CHAT_ID`。
 
-1. 准备一个独立的 Telegram 测试频道，给同一个 Bot 管理员和发布消息权限。
+1. 确保 Bot 在目标频道有发布消息权限。建议优先使用独立测试频道。
 2. 在 GitHub **Actions → Telegram 推送测试 → Run workflow**，运行分支保留默认的 `v5`，不要切到旧标签。
 3. `release_tag` 填已有正式 Release 的标签，例如 `v2.1.3`；该版本需有非空更新日志和 `mspring-theme.zip` 附件。
-4. `test_chat_id` 填测试频道的 `@用户名` 或数字 ID，不填邀请链接。输入会出现在 Actions 运行信息中，请勿填写 Bot Token。
-5. 点击 **Run workflow** 会向测试频道真实发送一条消息。每次手动运行或重跑都可能再次发送，请先核对频道和历史消息。
+4. `test_chat_id` 填目标频道的 `@用户名` 或数字 ID，不填邀请链接。输入会出现在 Actions 运行信息中，请勿填写 Bot Token。
+5. **允许发送到正式频道**（`allow_production`）默认关闭。仅在有意向正式频道试发时，填入正式频道并勾选此项。勾选不会替换目标，留空也不会自动使用正式频道。
+6. 点击 **Run workflow** 会真实发送一条消息，正式频道的订阅者也能看到。重跑会沿用原输入，可能重复发送，请先核对频道和历史消息。
 
-工作流仅有仓库读取权限：读取该版本的原始正文和安装包，检查 ZIP 完整性及包内两个清单的版本后，用与正式发布相同的样式发送。不会构建、打标签或创建 Release。通过 Telegram [getChat](https://core.telegram.org/bots/api#getchat) 核对两个频道的数字 ID；无法核对、目标不是频道或与正式频道相同时停止，不会改发正式频道。
+工作流仅有仓库读取权限：读取该版本的原始正文和安装包，检查 ZIP 完整性及包内两个清单的版本后，用与正式发布相同的样式发送。不会构建、打标签或创建 Release。通过 Telegram [getChat](https://core.telegram.org/bots/api#getchat) 核对两个频道的数字 ID；无法核对、目标不是频道或未经确认指定正式频道时停止。
 
 ## 在本地发布
 

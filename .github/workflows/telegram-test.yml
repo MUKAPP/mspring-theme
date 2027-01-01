@@ -9,9 +9,13 @@ on:
         required: true
         type: string
       test_chat_id:
-        description: '测试频道 @用户名 或数字 ID（真实发送，不能是正式频道）'
+        description: '目标频道 @用户名 或数字 ID（将真实发送）'
         required: true
         type: string
+      allow_production:
+        description: '允许发送到正式频道（请确认目标，订阅者会收到消息）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,4 +55,5 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHAT_ID }}
           TELEGRAM_TEST_CHAT_ID: ${{ inputs.test_chat_id }}
+          ALLOW_PRODUCTION: ${{ inputs.allow_production }}
         run: node scripts/telegram.js --test < "$RUNNER_TEMP/release.json"

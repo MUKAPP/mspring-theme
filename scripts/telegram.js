@@ -54,15 +54,18 @@ async function telegram(method, body) {
   return result.result;
 }
 
-async function testChannel(production, target) {
-  if (!target?.trim()) throw new Error('请指定测试频道，不会回退到正式频道。');
+async function testChannel(production, target, allowProduction) {
+  if (!target?.trim()) throw new Error('请指定目标频道，不会回退到正式频道。');
   // 用户名和数字 ID 可以指向同一频道，必须比较 Telegram 返回的 ID。
   const [official, test] = await Promise.all([production, target].map(chat =>
     telegram('getChat', new URLSearchParams({ chat_id: chat.trim() }))
   ));
   if (official.type !== 'channel' || test.type !== 'channel' ||
-      !Number.isSafeInteger(official.id) || !Number.isSafeInteger(test.id) || official.id === test.id) {
-    throw new Error('测试目标必须是另一个 Telegram 频道，已取消发送。');
+      !Number.isSafeInteger(official.id) || !Number.isSafeInteger(test.id)) {
+    throw new Error('无法确认目标为 Telegram 频道，已取消发送。');
+  }
+  if (official.id === test.id && !allowProduction) {
+    throw new Error('目标是正式频道，未勾选允许发送到正式频道，已取消发送。');
   }
   return String(test.id);
 }
@@ -79,7 +82,7 @@ async function main() {
     throw new Error('GitHub Release 与本次标签不匹配。');
   }
   const chatId = testing
-    ? await testChannel(TELEGRAM_CHAT_ID, process.env.TELEGRAM_TEST_CHAT_ID)
+    ? await testChannel(TELEGRAM_CHAT_ID, process.env.TELEGRAM_TEST_CHAT_ID, process.env.ALLOW_PRODUCTION === 'true')
     : TELEGRAM_CHAT_ID;
   const body = createPost(release, chatId, fs.readFileSync(filename));
   const message = await telegram('sendRichMessage', body);
