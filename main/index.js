@@ -391,6 +391,7 @@ ipcMain.handle("mspring_theme.readFile", async (event, filePath) => {
 ipcMain.on("mspring_theme.updateForceBubbleColor", (event, state) => {
     // 遍历所有窗口
     for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isDestroyed() || window.webContents.isDestroyed()) continue;
         // 向每个窗口的渲染进程发送应用样式的指令
         window.webContents.send("mspring_theme.applyForceBubbleColor", state);
     }
@@ -399,6 +400,7 @@ ipcMain.on("mspring_theme.updateForceBubbleColor", (event, state) => {
 // 监听来自设置窗口强制覆盖夜间模式背景的通知
 ipcMain.on("mspring_theme.updateForceNightModeBackground", (event, state) => {
     for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isDestroyed() || window.webContents.isDestroyed()) continue;
         window.webContents.send("mspring_theme.applyForceNightModeBackground", state);
     }
 });
@@ -422,25 +424,27 @@ function cleanupWatchers(webContents) {
 // 创建窗口时触发
 function browserWindowCreated(window) {
     const settingsPath = path.join(pluginDataPath, "settings.json");
+    const wc = window.webContents;
 
     window.on("ready-to-show", () => {
-        const url = window.webContents.getURL();
+        if (window.isDestroyed() || wc.isDestroyed()) return;
+        const url = wc.getURL();
         if (url.includes("app://./renderer/")) {
-            watchCSSChange(window.webContents, settingsPath);
-            watchSettingsChange(window.webContents, settingsPath);
+            watchCSSChange(wc, settingsPath);
+            watchSettingsChange(wc, settingsPath);
         }
     });
 
     // 窗口关闭时清理监听器
     window.on("closed", () => {
         log("窗口被关闭，清理监听器");
-        cleanupWatchers(window.webContents);
+        cleanupWatchers(wc);
     });
 
     // webContents 销毁时也清理监听器
-    window.webContents.on("destroyed", () => {
+    wc.on("destroyed", () => {
         log("webContents被销毁，清理监听器");
-        cleanupWatchers(window.webContents);
+        cleanupWatchers(wc);
     });
 }
 
